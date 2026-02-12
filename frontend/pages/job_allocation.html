@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Job Allocation | Manufacturing system</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body class="animate-fade">
+    <nav>
+        <div class="logo">
+            <h2 class="text-gradient">MFG Master</h2>
+        </div>
+        <ul class="nav-links">
+            <li><a href="admin_dashboard.html">Dashboard</a></li>
+            <li><a href="department.html">Departments</a></li>
+            <li><a href="job_allocation.html" class="active">Allocations</a></li>
+            <li><a href="process_status.html">Process Status</a></li>
+            <li><a href="report.html">Reports</a></li>
+            <li><a href="#" onclick="auth.logout()">Logout</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <header style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+            <div>
+                <h1>Job Allocation</h1>
+                <p style="color: var(--text-muted);">Assign manufacture tasks to departments and employees</p>
+            </div>
+            <button class="btn btn-primary" onclick="toggleModal(true)">+ New Allocation</button>
+        </header>
+
+        <div class="card" style="padding: 1rem; overflow-x: auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Job ID</th>
+                        <th>Dates</th>
+                        <th>Department</th>
+                        <th>Employee</th>
+                        <th>Priority</th>
+                    </tr>
+                </thead>
+                <tbody id="allocationList">
+                    <!-- Populated by JS -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Modal -->
+    <div id="modal"
+        style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:1000; align-items:center; justify-content:center;">
+        <div class="card" style="width:100%; max-width:600px;">
+            <h2>Create New Allocation</h2>
+            <form id="allocForm">
+                <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 1rem; margin: 0;">
+                    <div class="form-group">
+                        <label>Start Date</label>
+                        <input type="date" id="startDate" required>
+                    </div>
+                    <div class="form-group">
+                        <label>End Date</label>
+                        <input type="date" id="endDate" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Department</label>
+                    <select id="deptSelect" required onchange="loadEmployees(this.value)">
+                        <option value="">Select Department</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Assigned Employee</label>
+                    <select id="empSelect" required>
+                        <option value="">Choose Employee</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Priority</label>
+                    <select id="priority" required>
+                        <option value="High">High</option>
+                        <option value="Medium">Medium</option>
+                        <option value="Low">Low</option>
+                    </select>
+                </div>
+                <div style="display: flex; gap: 1rem; justify-content: flex-end;">
+                    <button type="button" class="btn btn-outline" onclick="toggleModal(false)">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Allocate Job</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="../js/app.js"></script>
+    <script>
+        function toggleModal(show) {
+            document.getElementById('modal').style.display = show ? 'flex' : 'none';
+            if (show) populateDropdowns();
+        }
+
+        async function populateDropdowns() {
+            const depts = await apiRequest('/departments');
+            const dSelect = document.getElementById('deptSelect');
+            dSelect.innerHTML = '<option value="">Select Department</option>' + depts.map(d => `<option value="${d.dept_id}">${d.dept_name}</option>`).join('');
+        }
+
+        async function loadEmployees(deptId) {
+            if (!deptId) return;
+            const employees = await apiRequest(`/employees/dept/${deptId}`);
+            const eSelect = document.getElementById('empSelect');
+            eSelect.innerHTML = '<option value="">Choose Employee</option>' + employees.map(e => `<option value="${e.emp_id}">${e.emp_name} (${e.emp_designation})</option>`).join('');
+        }
+
+        async function loadAllocations() {
+            const list = await apiRequest('/allocations');
+            const tbody = document.getElementById('allocationList');
+            tbody.innerHTML = list.map(a => `
+                <tr>
+                    <td>#${a.process_id}</td>
+                    <td>
+                        <div style="font-size: 0.8rem;">S: ${formatDate(a.start_date)}</div>
+                        <div style="font-size: 0.8rem;">E: ${formatDate(a.end_date)}</div>
+                    </td>
+                    <td>${a.dept_name}</td>
+                    <td>${a.emp_name}</td>
+                    <td><span class="badge" style="background: rgba(255,255,255,0.1)">${a.priority}</span></td>
+                </tr>
+            `).join('');
+        }
+
+        document.getElementById('allocForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const data = {
+                start_date: document.getElementById('startDate').value,
+                end_date: document.getElementById('endDate').value,
+                dept_id: document.getElementById('deptSelect').value,
+                emp_id: document.getElementById('empSelect').value,
+                priority: document.getElementById('priority').value
+            };
+            await apiRequest('/allocations', 'POST', data);
+            toggleModal(false);
+            loadAllocations();
+        });
+
+        loadAllocations();
+    </script>
+</body>
+
+</html>

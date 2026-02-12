@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Portal | Manufacturing system</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body class="animate-fade">
+    <nav>
+        <div class="logo">
+            <h2 class="text-gradient">MFG Master</h2>
+        </div>
+        <ul class="nav-links">
+            <li><a href="employee_dashboard.html" class="active">My Tasks</a></li>
+            <li><a href="#" onclick="auth.logout()">Logout</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <header style="margin-bottom: 2rem;">
+            <h1>Employee Portal</h1>
+            <p style="color: var(--text-muted);">Manage your allocated manufacturing processes and update progress</p>
+        </header>
+
+        <section>
+            <h2>Assigned Jobs</h2>
+            <div class="grid" id="taskGrid">
+                <!-- Populated by JS -->
+            </div>
+        </section>
+    </div>
+
+    <!-- Update Status Modal -->
+    <div id="modal"
+        style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:1000; align-items:center; justify-content:center;">
+        <div class="card" style="width:100%; max-width:400px;">
+            <h2>Update My Progress</h2>
+            <form id="statusForm">
+                <input type="hidden" id="processId">
+                <div class="form-group">
+                    <label>Update Description</label>
+                    <input type="text" id="updateId" required placeholder="Describe task phase...">
+                </div>
+                <div class="form-group">
+                    <label>Job Status</label>
+                    <select id="statusSelect" required>
+                        <option value="Pending">Pending</option>
+                        <option value="In-Progress">In-Progress</option>
+                        <option value="Complete">Complete</option>
+                    </select>
+                </div>
+                <div style="display: flex; gap: 1rem; justify-content: flex-end;">
+                    <button type="button" class="btn btn-outline" onclick="toggleModal(false)">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Update Status</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="../js/app.js"></script>
+    <script>
+        function toggleModal(show, pid = null) {
+            document.getElementById('modal').style.display = show ? 'flex' : 'none';
+            if (pid) document.getElementById('processId').value = pid;
+        }
+
+        async function loadMyTasks() {
+            // For the demo, we show tasks for all employees since there is no employee login table in ER
+            // In a real app, we would filter by the logged-in employee ID
+            const allocations = await apiRequest('/allocations');
+            const statuses = await apiRequest('/status');
+            const grid = document.getElementById('taskGrid');
+
+            grid.innerHTML = allocations.map(a => {
+                const s = statuses.find(st => st.process_id === a.process_id) || { status: 'Pending', update_id: 'N/A' };
+                return `
+                    <div class="card">
+                        <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1rem;">
+                            <div>
+                                <h3 style="margin: 0;">Job #${a.process_id}</h3>
+                                <small style="color: var(--text-muted);">${a.dept_name} | Priority: ${a.priority}</small>
+                            </div>
+                            <span class="badge ${getStatusBadgeClass(s.status)}">${s.status}</span>
+                        </div>
+                        <div style="margin-bottom: 1.5rem;">
+                            <div style="font-size: 0.9rem; margin-bottom: 0.5rem; color: var(--text-muted);">Timeline:</div>
+                            <div style="font-size: 0.8rem;">Start: ${formatDate(a.start_date)}</div>
+                            <div style="font-size: 0.8rem;">End: ${formatDate(a.end_date)}</div>
+                        </div>
+                        <button class="btn btn-primary" style="width: 100%;" onclick="toggleModal(true, ${a.process_id})">Log Progress</button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        document.getElementById('statusForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const data = {
+                process_id: document.getElementById('processId').value,
+                update_id: document.getElementById('updateId').value,
+                status: document.getElementById('statusSelect').value
+            };
+            await apiRequest('/status/update', 'POST', data);
+            toggleModal(false);
+            loadMyTasks();
+        });
+
+        loadMyTasks();
+    </script>
+</body>
+
+</html>

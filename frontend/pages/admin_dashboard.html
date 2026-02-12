@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | Manufacturing system</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body class="animate-fade">
+    <nav>
+        <div class="logo">
+            <h2 class="text-gradient">MFG Master</h2>
+        </div>
+        <ul class="nav-links">
+            <li><a href="admin_dashboard.html" class="active">Dashboard</a></li>
+            <li><a href="department.html">Departments</a></li>
+            <li><a href="job_allocation.html">Allocations</a></li>
+            <li><a href="process_status.html">Process Status</a></li>
+            <li><a href="report.html">Reports</a></li>
+            <li><a href="#" onclick="auth.logout()">Logout</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <header style="margin-bottom: 2rem;">
+            <h1>Manufacturing Overview</h1>
+            <p style="color: var(--text-muted);">Real-time monitoring and resource management</p>
+        </header>
+
+        <div class="grid">
+            <div class="card">
+                <h3 style="color: var(--primary);">Active Departments</h3>
+                <p id="deptCount" style="font-size: 2.5rem; font-weight: 700;">--</p>
+                <a href="department.html" class="btn btn-outline" style="margin-top: 1rem;">Manage</a>
+            </div>
+            <div class="card">
+                <h3 style="color: var(--success);">Jobs Pending</h3>
+                <p id="jobCount" style="font-size: 2.5rem; font-weight: 700;">--</p>
+                <a href="job_allocation.html" class="btn btn-outline" style="margin-top: 1rem;">Allocate</a>
+            </div>
+            <div class="card">
+                <h3 style="color: var(--warning);">Reports Generated</h3>
+                <p id="reportCount" style="font-size: 2.5rem; font-weight: 700;">--</p>
+                <a href="report.html" class="btn btn-outline" style="margin-top: 1rem;">View All</a>
+            </div>
+        </div>
+
+        <section style="margin-top: 4rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                <h2>Recent Job Allocations</h2>
+                <a href="job_allocation.html" class="btn btn-primary btn-sm">New Allocation</a>
+            </div>
+            <div class="card" style="padding: 1rem; overflow-x: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Job ID</th>
+                            <th>Priority</th>
+                            <th>Department</th>
+                            <th>Employee</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recentAllocations">
+                        <!-- Data populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <script src="../js/app.js"></script>
+    <script>
+        if (!auth.isAuthenticated()) window.location.href = 'login.html';
+
+        async function loadDashboard() {
+            try {
+                const [depts, jobs, statuses] = await Promise.all([
+                    apiRequest('/departments'),
+                    apiRequest('/allocations'),
+                    apiRequest('/status')
+                ]);
+
+                document.getElementById('deptCount').textContent = depts.length;
+                document.getElementById('jobCount').textContent = jobs.filter(j => !statuses.find(s => s.process_id === j.process_id && s.status === 'Complete')).length;
+                document.getElementById('reportCount').textContent = depts.length + jobs.length; // Simplified logic
+
+                const tbody = document.getElementById('recentAllocations');
+                tbody.innerHTML = jobs.slice(0, 5).map(job => {
+                    const status = statuses.find(s => s.process_id === job.process_id)?.status || 'Pending';
+                    return `
+                        <tr>
+                            <td>#${job.process_id}</td>
+                            <td><span class="badge" style="background: rgba(255,255,255,0.1)">${job.priority}</span></td>
+                            <td>${job.dept_name}</td>
+                            <td>${job.emp_name}</td>
+                            <td><span class="badge ${getStatusBadgeClass(status)}">${status}</span></td>
+                        </tr>
+                    `;
+                }).join('');
+
+            } catch (err) {
+                console.error('Dash error:', err);
+            }
+        }
+
+        loadDashboard();
+    </script>
+</body>
+
+</html>
