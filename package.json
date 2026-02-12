@@ -1,0 +1,14 @@
+{
+    "name": "manufacturing-process-system",
+    "version": "1.0.0",
+    "description": "Manufacturing Process Allocation and Tracking System",
+    "scripts": {
+        "start:backend": "cd backend && npm start",
+        "dev:backend": "cd backend && npm run dev",
+        "serve:frontend": "npx serve frontend",
+        "dev": "npx concurrently \"npm run dev:backend\" \"npm run serve:frontend\""
+    },
+    "devDependencies": {
+        "concurrently": "^8.2.1"
+    }
+}
